@@ -15,6 +15,7 @@ export function OfficeNav({ newCount }: { newCount: number }) {
   const shopping = pathname.startsWith("/admin/shopping");
   const stock = pathname.startsWith("/admin/stock");
   const fireCheck = pathname.startsWith("/admin/fire-check");
+  const accidents = pathname.startsWith("/admin/accidents");
   const team = pathname.startsWith("/admin/team");
 
   return (
@@ -86,6 +87,16 @@ export function OfficeNav({ newCount }: { newCount: number }) {
         aria-current={fireCheck ? "page" : undefined}
       >
         Fire Check
+      </Link>
+      <Link
+        href="/admin/accidents"
+        className={buttonVariants({
+          variant: accidents ? "default" : "outline",
+          className: "h-11 rounded-full px-4",
+        })}
+        aria-current={accidents ? "page" : undefined}
+      >
+        Accident Book
       </Link>
       <Link
         href="/admin/team"

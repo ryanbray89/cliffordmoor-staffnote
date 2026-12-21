@@ -1,0 +1,19 @@
+import { toAccidentCsv } from "@/lib/accidents";
+import { isAdmin } from "@/lib/session";
+import { getStore } from "@/lib/store";
+import { londonToday } from "@/lib/time";
+
+export async function GET() {
+  if (!(await isAdmin())) {
+    return new Response("The office is locked.", { status: 401 });
+  }
+  const records = await getStore().listAccidents();
+  const csv = toAccidentCsv(records);
+  const filename = `cliffordmoor-accident-book-${londonToday()}.csv`;
+  return new Response(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
+}

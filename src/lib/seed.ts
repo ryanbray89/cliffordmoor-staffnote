@@ -1,3 +1,4 @@
+import type { Accident } from "@/lib/accidents";
 import type { FireCheck } from "@/lib/fire-check";
 import type { StockItem } from "@/lib/stock";
 import { seedStockItems } from "@/lib/stock";
@@ -33,6 +34,8 @@ export type Database = {
   walkDays: WalkDayRecord[];
   stock: StockItem[];
   fireChecks: FireCheck[];
+  accidents: Accident[];
+  accidentRefSeq: number;
 };
 
 function ago(now: Date, minutes: number): string {
@@ -238,5 +241,16 @@ export function buildSeed(now = new Date()): Database {
     },
   ];
 
-  return { staff, entries, replies, shopping: [], walkDogs: [], walkDays: [], stock: seedStockItems(), fireChecks: [] };
+  return {
+    staff,
+    entries,
+    replies,
+    shopping: [],
+    walkDogs: [],
+    walkDays: [],
+    stock: seedStockItems(),
+    fireChecks: [],
+    accidents: [],
+    accidentRefSeq: 18,
+  };
 }

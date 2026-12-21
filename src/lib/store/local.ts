@@ -2,6 +2,22 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import {
+  formatAccidentRef,
+  isAccidentStatus,
+  isHospitalGp,
+  isIncidentType,
+  isPersonRole,
+  isRiddorReportable,
+  nextAccidentSequence,
+  sortAccidents,
+  type Accident,
+  type AccidentStatus,
+  type HospitalGp,
+  type IncidentType,
+  type PersonRole,
+  type RiddorReportable,
+} from "@/lib/accidents";
 import { matchesFilters } from "@/lib/filters";
 import {
   isFireCheckResult,
@@ -165,6 +181,57 @@ function normalizeFireChecks(value: unknown): FireCheck[] {
   return checks;
 }
 
+function normalizeAccidents(value: unknown): Accident[] {
+  if (!Array.isArray(value)) return [];
+  const records: Accident[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object") continue;
+    const row = raw as Partial<Accident>;
+    if (typeof row.id !== "string" || typeof row.refNumber !== "string") continue;
+    if (typeof row.incidentDate !== "string" || typeof row.incidentTime !== "string") continue;
+    if (typeof row.injuredPerson !== "string" || typeof row.location !== "string") continue;
+    if (typeof row.description !== "string" || typeof row.loggedBy !== "string") continue;
+    if (!isIncidentType(String(row.incidentType ?? ""))) continue;
+    const personRole: PersonRole = isPersonRole(String(row.personRole ?? ""))
+      ? (row.personRole as PersonRole)
+      : "Staff";
+    const hospitalGp: HospitalGp = isHospitalGp(String(row.hospitalGp ?? ""))
+      ? (row.hospitalGp as HospitalGp)
+      : "No";
+    const riddorReportable: RiddorReportable = isRiddorReportable(String(row.riddorReportable ?? ""))
+      ? (row.riddorReportable as RiddorReportable)
+      : "TBC";
+    const status: AccidentStatus = isAccidentStatus(String(row.status ?? ""))
+      ? (row.status as AccidentStatus)
+      : "Follow-up Needed";
+    records.push({
+      id: row.id,
+      refNumber: row.refNumber,
+      incidentDate: row.incidentDate,
+      incidentTime: row.incidentTime,
+      incidentType: row.incidentType as IncidentType,
+      injuredPerson: row.injuredPerson,
+      personRole,
+      location: row.location,
+      description: row.description,
+      injuryDetails: typeof row.injuryDetails === "string" ? row.injuryDetails : "",
+      firstAid: typeof row.firstAid === "string" ? row.firstAid : "",
+      hospitalGp,
+      riddorReportable,
+      riddorReportedDate: typeof row.riddorReportedDate === "string" && row.riddorReportedDate.trim()
+        ? row.riddorReportedDate
+        : "N/A",
+      correctiveAction: typeof row.correctiveAction === "string" ? row.correctiveAction : "",
+      loggedBy: row.loggedBy,
+      status,
+      sheetSyncedAt: typeof row.sheetSyncedAt === "string" ? row.sheetSyncedAt : null,
+      alertSentAt: typeof row.alertSentAt === "string" ? row.alertSentAt : null,
+      createdAt: typeof row.createdAt === "string" ? row.createdAt : "1970-01-01T00:00:00.000Z",
+    });
+  }
+  return records;
+}
+
 function compareStaff(a: Staff, b: Staff): number {
   return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "en-GB");
 }
@@ -196,6 +263,8 @@ async function readDb(dir: string): Promise<Database> {
       parsed.walkDays = normalizeWalkDays(parsed.walkDays);
       parsed.stock = Array.isArray(parsed.stock) ? normalizeStock(parsed.stock) : seedStockItems();
       parsed.fireChecks = normalizeFireChecks(parsed.fireChecks);
+      parsed.accidents = normalizeAccidents(parsed.accidents);
+      parsed.accidentRefSeq = nextAccidentSequence(parsed.accidents, parsed.accidentRefSeq);
       return parsed;
     } catch {
       throw new Error("The local Staff Note file is damaged. Check data/staff-note.json.");
@@ -756,6 +825,94 @@ export function createLocalStore(dir = process.env.YARD_DATA_DIR || path.join(pr
         check.sheetSyncedAt = new Date().toISOString();
         await writeDb(dir, db);
         return check;
+      });
+    },
+
+    async probeAccidents() {
+      return;
+    },
+
+    async listAccidents() {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        return sortAccidents(db.accidents);
+      });
+    },
+
+    async createAccident(input) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const sequence = nextAccidentSequence(db.accidents, db.accidentRefSeq);
+        const record: Accident = {
+          id: randomUUID(),
+          refNumber: formatAccidentRef(sequence),
+          incidentDate: input.incidentDate,
+          incidentTime: input.incidentTime,
+          incidentType: input.incidentType,
+          injuredPerson: input.injuredPerson,
+          personRole: input.personRole,
+          location: input.location,
+          description: input.description,
+          injuryDetails: input.injuryDetails,
+          firstAid: input.firstAid,
+          hospitalGp: input.hospitalGp,
+          riddorReportable: "TBC",
+          riddorReportedDate: "N/A",
+          correctiveAction: input.correctiveAction,
+          loggedBy: input.loggedBy,
+          status: "Follow-up Needed",
+          sheetSyncedAt: null,
+          alertSentAt: null,
+          createdAt: new Date().toISOString(),
+        };
+        db.accidents.push(record);
+        db.accidentRefSeq = sequence + 1;
+        await writeDb(dir, db);
+        return record;
+      });
+    },
+
+    async updateAccident(id, patch) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const record = db.accidents.find((item) => item.id === id);
+        if (!record) throw new Error("missing");
+        if (patch.riddorReportable) record.riddorReportable = patch.riddorReportable;
+        if (patch.riddorReportedDate !== undefined) record.riddorReportedDate = patch.riddorReportedDate;
+        if (patch.correctiveAction !== undefined) record.correctiveAction = patch.correctiveAction;
+        if (patch.status) record.status = patch.status;
+        await writeDb(dir, db);
+        return record;
+      });
+    },
+
+    async deleteAccident(id) {
+      await withLock(dir, async () => {
+        const db = await readDb(dir);
+        db.accidents = db.accidents.filter((item) => item.id !== id);
+        await writeDb(dir, db);
+      });
+    },
+
+    async markAccidentAlertSent(id) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const record = db.accidents.find((item) => item.id === id);
+        if (!record) throw new Error("missing");
+        record.alertSentAt = new Date().toISOString();
+        await writeDb(dir, db);
+        return record;
+      });
+    },
+
+    async markAccidentSheetSynced(id) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const record = db.accidents.find((item) => item.id === id);
+        if (!record) throw new Error("missing");
+        record.sheetSyncedAt = new Date().toISOString();
+        await writeDb(dir, db);
+        return record;
       });
     },
 

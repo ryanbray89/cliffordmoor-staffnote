@@ -1,3 +1,4 @@
+import type { Accident, AccidentOfficePatch, NewAccident } from "@/lib/accidents";
 import type { FireCheck, FollowUpStatus, NewFireCheck } from "@/lib/fire-check";
 import type { JobLog } from "@/lib/job-schedule";
 import type { StockItem, StockStatus } from "@/lib/stock";
@@ -53,4 +54,11 @@ export type Store = {
   deleteFireCheck(id: string): Promise<void>;
   markFireCheckAlertSent(id: string): Promise<FireCheck>;
   markFireCheckSheetSynced(id: string): Promise<FireCheck>;
+  probeAccidents(): Promise<void>;
+  listAccidents(): Promise<Accident[]>;
+  createAccident(input: NewAccident): Promise<Accident>;
+  updateAccident(id: string, patch: AccidentOfficePatch): Promise<Accident>;
+  deleteAccident(id: string): Promise<void>;
+  markAccidentAlertSent(id: string): Promise<Accident>;
+  markAccidentSheetSynced(id: string): Promise<Accident>;
 };

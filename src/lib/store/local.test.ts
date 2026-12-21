@@ -272,4 +272,73 @@ describe("local store", () => {
     await writeFile(file, JSON.stringify(db));
     assert.deepEqual(await store.listFireChecks(), []);
   });
+
+  it("logs an accident from ACC-018 and still opens an older book", async () => {
+    const store = createLocalStore(dir);
+    const created = await store.createAccident({
+      incidentDate: londonToday(),
+      incidentTime: "09:15",
+      incidentType: "Near-Miss",
+      injuredPerson: "Jordanna",
+      personRole: "Staff",
+      location: "Kennels",
+      description: "A gate swung shut just behind a dog.",
+      injuryDetails: "",
+      firstAid: "None",
+      hospitalGp: "No",
+      correctiveAction: "Checked the latch.",
+      loggedBy: "Jordanna",
+    });
+    assert.equal(created.refNumber, "ACC-018");
+    assert.equal(created.riddorReportable, "TBC");
+    assert.equal(created.status, "Follow-up Needed");
+    const listed = await store.listAccidents();
+    assert.equal(listed[0]?.id, created.id);
+    const updated = await store.updateAccident(created.id, {
+      riddorReportable: "No",
+      riddorReportedDate: "N/A",
+      correctiveAction: "Latch tightened.",
+      status: "Closed",
+    });
+    assert.equal(updated.status, "Closed");
+    const second = await store.createAccident({
+      incidentDate: londonToday(),
+      incidentTime: "10:00",
+      incidentType: "Slip / Trip / Fall",
+      injuredPerson: "Ryan",
+      personRole: "Staff",
+      location: "Yard / Car Park",
+      description: "Slipped on a wet patch.",
+      injuryDetails: "Bruised knee.",
+      firstAid: "Ice pack by Jordanna.",
+      hospitalGp: "May Attend",
+      correctiveAction: "",
+      loggedBy: "Ryan",
+    });
+    assert.equal(second.refNumber, "ACC-019");
+    await store.deleteAccident(created.id);
+    assert.equal((await store.listAccidents()).some((item) => item.id === created.id), false);
+
+    const file = path.join(dir, "staff-note.json");
+    const db = JSON.parse(await readFile(file, "utf8")) as { accidents?: unknown; accidentRefSeq?: unknown };
+    delete db.accidents;
+    delete db.accidentRefSeq;
+    await writeFile(file, JSON.stringify(db));
+    assert.deepEqual(await store.listAccidents(), []);
+    const restarted = await store.createAccident({
+      incidentDate: londonToday(),
+      incidentTime: "11:00",
+      incidentType: "Other",
+      injuredPerson: "Visitor",
+      personRole: "Customer / Visitor",
+      location: "Cattery",
+      description: "Visitor stumbled on the step.",
+      injuryDetails: "No injury seen.",
+      firstAid: "None",
+      hospitalGp: "No",
+      correctiveAction: "",
+      loggedBy: "Ryan",
+    });
+    assert.equal(restarted.refNumber, "ACC-018");
+  });
 });

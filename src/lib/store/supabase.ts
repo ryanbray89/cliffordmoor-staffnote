@@ -1,6 +1,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import {
+  isAccidentStatus,
+  isHospitalGp,
+  isIncidentType,
+  isPersonRole,
+  isRiddorReportable,
+  sortAccidents,
+  type Accident,
+  type AccidentStatus,
+  type HospitalGp,
+  type IncidentType,
+  type PersonRole,
+  type RiddorReportable,
+} from "@/lib/accidents";
+import {
   isFireCheckResult,
   isFollowUpStatus,
   sortFireChecks,
@@ -89,8 +103,36 @@ type FireCheckRow = {
   created_at: string;
 };
 
+type AccidentRow = {
+  id: string;
+  ref_number: string;
+  incident_date: string;
+  incident_time: string;
+  incident_type: string;
+  injured_person: string;
+  person_role: string;
+  location: string;
+  description: string;
+  injury_details: string | null;
+  first_aid: string | null;
+  hospital_gp: string;
+  riddor_reportable: string;
+  riddor_reported_date: string | null;
+  corrective_action: string | null;
+  logged_by: string;
+  status: string;
+  sheet_synced_at: string | null;
+  alert_sent_at: string | null;
+  created_at: string;
+};
+
 function fail(error: { message: string; code?: string }): never {
   console.error(error);
+  if (/accidents/i.test(error.message)) {
+    throw new Error(
+      "The accident book is not there yet. Run supabase/migrations/007_accidents.sql in the SQL editor, then refresh.",
+    );
+  }
   if (/fire_checks/i.test(error.message)) {
     throw new Error(
       "The fire check log is not there yet. Run supabase/migrations/006_fire_checks.sql in the SQL editor, then refresh.",
@@ -200,6 +242,51 @@ function asResult(value: string): FireCheckResult {
 
 function asFollowUp(value: string): FollowUpStatus {
   return isFollowUpStatus(value) ? value : "None Needed";
+}
+
+function asIncidentType(value: string): IncidentType {
+  return isIncidentType(value) ? value : "Other";
+}
+
+function asPersonRole(value: string): PersonRole {
+  return isPersonRole(value) ? value : "Staff";
+}
+
+function asHospitalGp(value: string): HospitalGp {
+  return isHospitalGp(value) ? value : "No";
+}
+
+function asRiddor(value: string): RiddorReportable {
+  return isRiddorReportable(value) ? value : "TBC";
+}
+
+function asAccidentStatus(value: string): AccidentStatus {
+  return isAccidentStatus(value) ? value : "Follow-up Needed";
+}
+
+function mapAccident(row: AccidentRow): Accident {
+  return {
+    id: row.id,
+    refNumber: row.ref_number,
+    incidentDate: row.incident_date,
+    incidentTime: row.incident_time,
+    incidentType: asIncidentType(row.incident_type),
+    injuredPerson: row.injured_person,
+    personRole: asPersonRole(row.person_role),
+    location: row.location,
+    description: row.description,
+    injuryDetails: row.injury_details ?? "",
+    firstAid: row.first_aid ?? "",
+    hospitalGp: asHospitalGp(row.hospital_gp),
+    riddorReportable: asRiddor(row.riddor_reportable),
+    riddorReportedDate: row.riddor_reported_date?.trim() || "N/A",
+    correctiveAction: row.corrective_action ?? "",
+    loggedBy: row.logged_by,
+    status: asAccidentStatus(row.status),
+    sheetSyncedAt: row.sheet_synced_at,
+    alertSentAt: row.alert_sent_at,
+    createdAt: row.created_at,
+  };
 }
 
 function mapFireCheck(row: FireCheckRow): FireCheck {
@@ -857,6 +944,93 @@ export function createSupabaseStore(): Store {
       if (error) fail(error);
       if (!data) throw new Error("missing");
       return mapFireCheck(data as FireCheckRow);
+    },
+
+    async probeAccidents() {
+      const { error } = await db.from("accidents").select("id", { head: true, count: "exact" });
+      if (error) fail(error);
+    },
+
+    async listAccidents() {
+      const { data, error } = await db
+        .from("accidents")
+        .select("*")
+        .order("incident_date", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (error) fail(error);
+      return sortAccidents(((data ?? []) as AccidentRow[]).map(mapAccident));
+    },
+
+    async createAccident(input) {
+      const { data, error } = await db
+        .from("accidents")
+        .insert({
+          incident_date: input.incidentDate,
+          incident_time: input.incidentTime,
+          incident_type: input.incidentType,
+          injured_person: input.injuredPerson,
+          person_role: input.personRole,
+          location: input.location,
+          description: input.description,
+          injury_details: input.injuryDetails,
+          first_aid: input.firstAid,
+          hospital_gp: input.hospitalGp,
+          riddor_reportable: "TBC",
+          riddor_reported_date: "N/A",
+          corrective_action: input.correctiveAction,
+          logged_by: input.loggedBy,
+          status: "Follow-up Needed",
+        })
+        .select("*")
+        .single();
+      if (error) fail(error);
+      return mapAccident(data as AccidentRow);
+    },
+
+    async updateAccident(id, patch) {
+      const update: {
+        riddor_reportable?: RiddorReportable;
+        riddor_reported_date?: string;
+        corrective_action?: string;
+        status?: AccidentStatus;
+      } = {};
+      if (patch.riddorReportable) update.riddor_reportable = patch.riddorReportable;
+      if (patch.riddorReportedDate !== undefined) update.riddor_reported_date = patch.riddorReportedDate;
+      if (patch.correctiveAction !== undefined) update.corrective_action = patch.correctiveAction;
+      if (patch.status) update.status = patch.status;
+      const { data, error } = await db.from("accidents").update(update).eq("id", id).select("*").maybeSingle();
+      if (error) fail(error);
+      if (!data) throw new Error("missing");
+      return mapAccident(data as AccidentRow);
+    },
+
+    async deleteAccident(id) {
+      const { error } = await db.from("accidents").delete().eq("id", id);
+      if (error) fail(error);
+    },
+
+    async markAccidentAlertSent(id) {
+      const { data, error } = await db
+        .from("accidents")
+        .update({ alert_sent_at: new Date().toISOString() })
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) fail(error);
+      if (!data) throw new Error("missing");
+      return mapAccident(data as AccidentRow);
+    },
+
+    async markAccidentSheetSynced(id) {
+      const { data, error } = await db
+        .from("accidents")
+        .update({ sheet_synced_at: new Date().toISOString() })
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) fail(error);
+      if (!data) throw new Error("missing");
+      return mapAccident(data as AccidentRow);
     },
 
     async getPhoto(entryId) {

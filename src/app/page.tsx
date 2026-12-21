@@ -1,4 +1,4 @@
-import { ChevronRight, ClipboardList, Dog, Flame, MessageSquareText, Package, ShoppingBasket } from "lucide-react";
+import { ChevronRight, ClipboardList, Dog, Flame, HeartPulse, MessageSquareText, Package, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 
 import { chooseStaff, clearStaff } from "@/lib/actions";
@@ -193,6 +193,18 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               <span>
                 <span className="block text-lg font-semibold">Note for Ryan</span>
                 <span className="block text-sm text-muted-foreground">Issues, maintenance, customer comments</span>
+              </span>
+            </Link>
+            <Link
+              href="/accidents"
+              className="flex min-h-24 items-center gap-4 rounded-2xl bg-card px-4 py-4 shadow-sm ring-1 ring-border active:bg-accent"
+            >
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-primary">
+                <HeartPulse className="size-6" />
+              </span>
+              <span>
+                <span className="block text-lg font-semibold">Accident / Near-Miss</span>
+                <span className="block text-sm text-muted-foreground">Report an incident. Past records stay in the office</span>
               </span>
             </Link>
             <Link
