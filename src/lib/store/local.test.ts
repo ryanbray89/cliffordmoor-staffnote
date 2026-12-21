@@ -241,4 +241,35 @@ describe("local store", () => {
     const first = (await store.listStock())[0];
     assert.equal(first?.status, "out");
   });
+
+  it("logs a weekly fire check and still opens an older book", async () => {
+    const store = createLocalStore(dir);
+    const created = await store.createFireCheck({
+      checkDate: londonToday(),
+      checkedBy: "Jordanna",
+      kennelsCatteryDetectors: "Pass",
+      groomingDetectors: "Fail",
+      fireExitsClear: "Pass",
+      extinguishersOk: "Pass",
+      heatLampGuardsIntact: "Pass",
+      issuesAndActions: "Salon detector silent.",
+      followUpStatus: "Open",
+    });
+    assert.equal(created.followUpStatus, "Open");
+    const listed = await store.listFireChecks();
+    assert.equal(listed[0]?.id, created.id);
+    const updated = await store.updateFireCheck(created.id, {
+      followUpStatus: "Resolved",
+      issuesAndActions: "Salon detector silent. Battery replaced.",
+    });
+    assert.equal(updated.followUpStatus, "Resolved");
+    await store.deleteFireCheck(created.id);
+    assert.equal((await store.listFireChecks()).some((item) => item.id === created.id), false);
+
+    const file = path.join(dir, "staff-note.json");
+    const db = JSON.parse(await readFile(file, "utf8")) as { fireChecks?: unknown };
+    delete db.fireChecks;
+    await writeFile(file, JSON.stringify(db));
+    assert.deepEqual(await store.listFireChecks(), []);
+  });
 });

@@ -12,7 +12,7 @@ export function Shell({
   home?: "yard" | "office";
 }) {
   return (
-    <div className={cn("mx-auto flex min-h-dvh w-full flex-col px-4 pt-5", wide ? "max-w-5xl" : "max-w-lg")}>
+    <div className={cn("mx-auto flex min-h-dvh w-full flex-col px-4 pt-5", wide ? "max-w-6xl" : "max-w-lg")}>
       <div className="flex-1">{children}</div>
       {home === "yard" ? (
         <footer className="mt-10 pb-8 text-center text-sm text-muted-foreground">
@@ -26,7 +26,7 @@ export function Shell({
         </footer>
       ) : null}
       {home === "office" ? (
-        <footer className="mt-10 pb-8 text-center text-sm text-muted-foreground">
+        <footer className="no-print mt-10 pb-8 text-center text-sm text-muted-foreground">
           <Link href="/" className="underline underline-offset-4">
             Back to the yard
           </Link>
