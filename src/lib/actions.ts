@@ -21,6 +21,7 @@ import type { Entry, EntryStatus } from "@/lib/types";
 import { validateShopping } from "@/lib/shopping";
 import { isStockStatus, parseStockQuantity, validateKennelsNote, validateStockName } from "@/lib/stock";
 import { clampWalkDay, validateWalkPlan } from "@/lib/walks";
+import { isFollowUpStatus } from "@/lib/fire-check";
 import { cleanPersonName, validateEntry, type RawEntry } from "@/lib/validate";
 
 function refresh() {
@@ -40,6 +41,7 @@ function friendlySaveError(error: unknown): string {
     message.includes("shopping") ||
     message.includes("walk plan") ||
     message.includes("stock list") ||
+    message.includes("fire check") ||
     message.includes("bucket") ||
     message.includes("damaged") ||
     message.includes("SUPABASE_URL")
@@ -433,5 +435,28 @@ export async function moveStaffMember(formData: FormData) {
   await requireOffice();
   const direction = formData.get("direction") === "up" ? "up" : "down";
   await getStore().moveStaff(String(formData.get("id") ?? ""), direction);
+  refresh();
+}
+
+export async function updateFireCheckFollowUp(formData: FormData) {
+  await requireOffice();
+  const id = String(formData.get("id") ?? "");
+  const followUpStatus = String(formData.get("followUpStatus") ?? "");
+  const issuesAndActions = String(formData.get("issuesAndActions") ?? "")
+    .replace(/\r\n/g, "\n")
+    .trim()
+    .slice(0, 2000);
+  if (!isFollowUpStatus(followUpStatus)) return;
+  try {
+    await getStore().updateFireCheck(id, { followUpStatus, issuesAndActions });
+  } catch (error) {
+    if (!(error instanceof Error && error.message === "missing")) throw error;
+  }
+  refresh();
+}
+
+export async function deleteFireCheck(formData: FormData) {
+  await requireOffice();
+  await getStore().deleteFireCheck(String(formData.get("id") ?? ""));
   refresh();
 }

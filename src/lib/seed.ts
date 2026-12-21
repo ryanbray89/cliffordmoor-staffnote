@@ -1,3 +1,4 @@
+import type { FireCheck } from "@/lib/fire-check";
 import type { StockItem } from "@/lib/stock";
 import { seedStockItems } from "@/lib/stock";
 import type { ShoppingItem } from "@/lib/shopping";
@@ -31,6 +32,7 @@ export type Database = {
   walkDogs: WalkDogRecord[];
   walkDays: WalkDayRecord[];
   stock: StockItem[];
+  fireChecks: FireCheck[];
 };
 
 function ago(now: Date, minutes: number): string {
@@ -236,5 +238,5 @@ export function buildSeed(now = new Date()): Database {
     },
   ];
 
-  return { staff, entries, replies, shopping: [], walkDogs: [], walkDays: [], stock: seedStockItems() };
+  return { staff, entries, replies, shopping: [], walkDogs: [], walkDays: [], stock: seedStockItems(), fireChecks: [] };
 }

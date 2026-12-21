@@ -1,3 +1,4 @@
+import type { FireCheck, FollowUpStatus, NewFireCheck } from "@/lib/fire-check";
 import type { JobLog } from "@/lib/job-schedule";
 import type { StockItem, StockStatus } from "@/lib/stock";
 import type { WalkDog } from "@/lib/walks";
@@ -43,4 +44,13 @@ export type Store = {
   adjustStock(id: string, delta: number, actor: { id: string | null; name: string }): Promise<StockItem>;
   setStockStatus(id: string, status: StockStatus, actor: { id: string | null; name: string }): Promise<StockItem>;
   setStockKennels(id: string, kennelsNote: string | null, actor: { id: string | null; name: string }): Promise<StockItem>;
+  listFireChecks(): Promise<FireCheck[]>;
+  createFireCheck(input: NewFireCheck): Promise<FireCheck>;
+  updateFireCheck(
+    id: string,
+    patch: { followUpStatus?: FollowUpStatus; issuesAndActions?: string },
+  ): Promise<FireCheck>;
+  deleteFireCheck(id: string): Promise<void>;
+  markFireCheckAlertSent(id: string): Promise<FireCheck>;
+  markFireCheckSheetSynced(id: string): Promise<FireCheck>;
 };

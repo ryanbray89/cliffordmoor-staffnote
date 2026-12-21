@@ -3,6 +3,13 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { matchesFilters } from "@/lib/filters";
+import {
+  isFireCheckResult,
+  isFollowUpStatus,
+  sortFireChecks,
+  type FireCheck,
+  type FollowUpStatus,
+} from "@/lib/fire-check";
 import type { ShoppingItem } from "@/lib/shopping";
 import { buildSeed, type Database, type StoredEntry } from "@/lib/seed";
 import type { Entry, Reply, Staff } from "@/lib/types";
@@ -120,6 +127,44 @@ function normalizeStock(value: unknown): StockItem[] {
   return items;
 }
 
+function normalizeFireChecks(value: unknown): FireCheck[] {
+  if (!Array.isArray(value)) return [];
+  const checks: FireCheck[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object") continue;
+    const row = raw as Partial<FireCheck>;
+    if (typeof row.id !== "string" || typeof row.checkDate !== "string" || typeof row.checkedBy !== "string") continue;
+    if (
+      !isFireCheckResult(String(row.kennelsCatteryDetectors ?? "")) ||
+      !isFireCheckResult(String(row.groomingDetectors ?? "")) ||
+      !isFireCheckResult(String(row.fireExitsClear ?? "")) ||
+      !isFireCheckResult(String(row.extinguishersOk ?? "")) ||
+      !isFireCheckResult(String(row.heatLampGuardsIntact ?? ""))
+    ) {
+      continue;
+    }
+    const followUpStatus: FollowUpStatus = isFollowUpStatus(String(row.followUpStatus ?? ""))
+      ? (row.followUpStatus as FollowUpStatus)
+      : "None Needed";
+    checks.push({
+      id: row.id,
+      checkDate: row.checkDate,
+      checkedBy: row.checkedBy,
+      kennelsCatteryDetectors: row.kennelsCatteryDetectors as FireCheck["kennelsCatteryDetectors"],
+      groomingDetectors: row.groomingDetectors as FireCheck["groomingDetectors"],
+      fireExitsClear: row.fireExitsClear as FireCheck["fireExitsClear"],
+      extinguishersOk: row.extinguishersOk as FireCheck["extinguishersOk"],
+      heatLampGuardsIntact: row.heatLampGuardsIntact as FireCheck["heatLampGuardsIntact"],
+      issuesAndActions: typeof row.issuesAndActions === "string" ? row.issuesAndActions : "",
+      followUpStatus,
+      sheetSyncedAt: typeof row.sheetSyncedAt === "string" ? row.sheetSyncedAt : null,
+      alertSentAt: typeof row.alertSentAt === "string" ? row.alertSentAt : null,
+      createdAt: typeof row.createdAt === "string" ? row.createdAt : "1970-01-01T00:00:00.000Z",
+    });
+  }
+  return checks;
+}
+
 function compareStaff(a: Staff, b: Staff): number {
   return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "en-GB");
 }
@@ -150,6 +195,7 @@ async function readDb(dir: string): Promise<Database> {
       parsed.walkDogs = normalizeWalkDogs(parsed.walkDogs);
       parsed.walkDays = normalizeWalkDays(parsed.walkDays);
       parsed.stock = Array.isArray(parsed.stock) ? normalizeStock(parsed.stock) : seedStockItems();
+      parsed.fireChecks = normalizeFireChecks(parsed.fireChecks);
       return parsed;
     } catch {
       throw new Error("The local Staff Note file is damaged. Check data/staff-note.json.");
@@ -637,6 +683,79 @@ export function createLocalStore(dir = process.env.YARD_DATA_DIR || path.join(pr
         const db = await readDb(dir);
         db.shopping = db.shopping.filter((entry) => entry.id !== id);
         await writeDb(dir, db);
+      });
+    },
+
+    async listFireChecks() {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        return sortFireChecks(db.fireChecks);
+      });
+    },
+
+    async createFireCheck(input) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const check: FireCheck = {
+          id: randomUUID(),
+          checkDate: input.checkDate,
+          checkedBy: input.checkedBy,
+          kennelsCatteryDetectors: input.kennelsCatteryDetectors,
+          groomingDetectors: input.groomingDetectors,
+          fireExitsClear: input.fireExitsClear,
+          extinguishersOk: input.extinguishersOk,
+          heatLampGuardsIntact: input.heatLampGuardsIntact,
+          issuesAndActions: input.issuesAndActions,
+          followUpStatus: input.followUpStatus,
+          sheetSyncedAt: null,
+          alertSentAt: null,
+          createdAt: new Date().toISOString(),
+        };
+        db.fireChecks.push(check);
+        await writeDb(dir, db);
+        return check;
+      });
+    },
+
+    async updateFireCheck(id, patch) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const check = db.fireChecks.find((item) => item.id === id);
+        if (!check) throw new Error("missing");
+        if (patch.followUpStatus) check.followUpStatus = patch.followUpStatus;
+        if (patch.issuesAndActions !== undefined) check.issuesAndActions = patch.issuesAndActions;
+        await writeDb(dir, db);
+        return check;
+      });
+    },
+
+    async deleteFireCheck(id) {
+      await withLock(dir, async () => {
+        const db = await readDb(dir);
+        db.fireChecks = db.fireChecks.filter((item) => item.id !== id);
+        await writeDb(dir, db);
+      });
+    },
+
+    async markFireCheckAlertSent(id) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const check = db.fireChecks.find((item) => item.id === id);
+        if (!check) throw new Error("missing");
+        check.alertSentAt = new Date().toISOString();
+        await writeDb(dir, db);
+        return check;
+      });
+    },
+
+    async markFireCheckSheetSynced(id) {
+      return withLock(dir, async () => {
+        const db = await readDb(dir);
+        const check = db.fireChecks.find((item) => item.id === id);
+        if (!check) throw new Error("missing");
+        check.sheetSyncedAt = new Date().toISOString();
+        await writeDb(dir, db);
+        return check;
       });
     },
 

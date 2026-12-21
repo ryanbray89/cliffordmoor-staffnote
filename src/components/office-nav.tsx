@@ -14,10 +14,11 @@ export function OfficeNav({ newCount }: { newCount: number }) {
   const walks = pathname.startsWith("/admin/walks");
   const shopping = pathname.startsWith("/admin/shopping");
   const stock = pathname.startsWith("/admin/stock");
+  const fireCheck = pathname.startsWith("/admin/fire-check");
   const team = pathname.startsWith("/admin/team");
 
   return (
-    <nav className="flex flex-wrap items-center gap-2">
+    <nav className="no-print flex flex-wrap items-center gap-2">
       <Link
         href="/admin"
         className={buttonVariants({
@@ -75,6 +76,16 @@ export function OfficeNav({ newCount }: { newCount: number }) {
         aria-current={stock ? "page" : undefined}
       >
         Stock
+      </Link>
+      <Link
+        href="/admin/fire-check"
+        className={buttonVariants({
+          variant: fireCheck ? "default" : "outline",
+          className: "h-11 rounded-full px-4",
+        })}
+        aria-current={fireCheck ? "page" : undefined}
+      >
+        Fire Check
       </Link>
       <Link
         href="/admin/team"

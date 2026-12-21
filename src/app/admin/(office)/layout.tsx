@@ -13,7 +13,7 @@ export default async function OfficeLayout({ children }: { children: React.React
 
   return (
     <Shell wide home="office">
-      <div className="mb-6 flex flex-col gap-4">
+      <div className="no-print mb-6 flex flex-col gap-4">
         <BrandLockup title="Office book" href="/admin" />
         {book.ok ? <OfficeNav newCount={await book.store.countNew()} /> : null}
         {usingStarterPin() ? (

@@ -12,6 +12,7 @@ Open the app, tap a name, and this phone remembers it. Three logs:
 - **Extra walk** — a 30 minute walk for one dog. Pick the days on a calendar. Optional owner and kennel.
 - **Note for Ryan** — an issue, maintenance, a customer comment, or a concern. Can be marked urgent, and can include a photo.
 - **Shopping list** — something the yard needs to buy. Everyone sees the open list, and can mark an item as got.
+- **Fire Check** — the weekly fire safety check for the kennels, cattery, and grooming salon. Pass or Fail on each item, plus any issues and the action taken.
 
 Replies from the office show on that person’s screen the next time they open the app.
 
@@ -25,6 +26,7 @@ Replies from the office show on that person’s screen the next time they open t
 - Mark an extra walk **Charged** or **Not charged**.
 - Reply. The reply shows on the yard screen under that person’s name, as from Ryan.
 - Open **Shopping** to see what still needs buying, mark it bought, or delete it.
+- Open **Fire Check** to read the weekly fire log, update follow-up, delete a mistaken entry, download a CSV, or print the log for an inspection.
 - Download a CSV of the current view (or everything, from the nav). Dates are UK format, times are Europe/London, and the file opens in Excel.
 - Add, rename, hide, and reorder the team. Hidden names stay on old logs.
 
@@ -58,6 +60,12 @@ npm run lint
 | `ADMIN_PIN` | Yes, for the office | PIN or password, at least 4 characters. Staff never use it. |
 | `SUPABASE_URL` | On Vercel | Project URL, like `https://xxxx.supabase.co`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | On Vercel | Service role key. Server only. |
+| `TWILIO_ACCOUNT_SID` | Optional | Twilio account SID. Used only with the other Twilio values. |
+| `TWILIO_AUTH_TOKEN` | Optional | Twilio auth token. Server only. |
+| `TWILIO_FROM_NUMBER` | Optional | Twilio sending number, in E.164 form. |
+| `FIRE_ALERT_TO` | Optional | Comma-separated E.164 numbers that get an SMS when a fire check fails or has notes. |
+| `FIRE_CHECK_WEBHOOK_URL` | Optional | After a fire check is saved, the row is posted here as JSON so a Google Sheet sync can run. |
+| `FIRE_CHECK_WEBHOOK_SECRET` | Optional | If set, sent as `X-Webhook-Secret` on that webhook. |
 
 Leave both Supabase variables empty to use the local file store. Set both, or neither. Do not put the service role key in a `NEXT_PUBLIC_` variable. The browser never talks to Supabase, so the anon key is not used. Row level security is enabled with no public policies, which blocks the anon key if it ever leaks.
 
@@ -68,7 +76,10 @@ In the Supabase SQL editor, run:
 1. `supabase/migrations/001_init.sql` — tables, the updated-at trigger, locked-down row level security, and a private Storage bucket named `entry-photos`.
 2. `supabase/migrations/002_walk_days.sql` — `walk_dates` on each log, and a longer title so an extra job can name several tasks. Safe to run twice.
 3. `supabase/migrations/003_shopping.sql` — the shopping list table. Safe to run twice. Run it after 002.
-4. `supabase/seed.sql` — optional. Adds Ryan, Jordanna, and the sample logs. Run it after the migrations. Safe to run twice.
+4. `supabase/migrations/004_walk_plan.sql` — the extra walk plan. Safe to run twice. Run it after 003.
+5. `supabase/migrations/005_stock.sql` — the stock list. Safe to run twice. Run it after 004.
+6. `supabase/migrations/006_fire_checks.sql` — the weekly fire check log. Safe to run twice. Run it after 005.
+7. `supabase/seed.sql` — optional. Adds Ryan, Jordanna, and the sample logs. Run it after the migrations. Safe to run twice.
 
 If the bucket insert does not apply, create a **private** bucket called `entry-photos` in Storage yourself.
 

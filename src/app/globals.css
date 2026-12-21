@@ -141,3 +141,21 @@
     background: oklch(0.86 0.06 150);
   }
 }
+
+@media print {
+  body {
+    background: white;
+    background-image: none;
+  }
+  .no-print {
+    display: none !important;
+  }
+  table {
+    width: 100%;
+    font-size: 11px;
+  }
+  th,
+  td {
+    border: 1px solid #ccc;
+  }
+}

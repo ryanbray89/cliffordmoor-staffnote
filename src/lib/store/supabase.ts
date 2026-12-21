@@ -1,5 +1,13 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+import {
+  isFireCheckResult,
+  isFollowUpStatus,
+  sortFireChecks,
+  type FireCheck,
+  type FireCheckResult,
+  type FollowUpStatus,
+} from "@/lib/fire-check";
 import type { ShoppingItem } from "@/lib/shopping";
 import { isStockStatus, parseStockQuantity, sortStockItems, stepStockQuantity, type StockItem } from "@/lib/stock";
 import { readWalkDates } from "@/lib/walk-dates";
@@ -65,8 +73,29 @@ type EntryRow = {
   replies?: ReplyRow[];
 };
 
+type FireCheckRow = {
+  id: string;
+  check_date: string;
+  checked_by: string;
+  kennels_cattery_detectors: string;
+  grooming_detectors: string;
+  fire_exits_clear: string;
+  extinguishers_ok: string;
+  heat_lamp_guards_intact: string;
+  issues_and_actions: string | null;
+  follow_up_status: string;
+  sheet_synced_at: string | null;
+  alert_sent_at: string | null;
+  created_at: string;
+};
+
 function fail(error: { message: string; code?: string }): never {
   console.error(error);
+  if (/fire_checks/i.test(error.message)) {
+    throw new Error(
+      "The fire check log is not there yet. Run supabase/migrations/006_fire_checks.sql in the SQL editor, then refresh.",
+    );
+  }
   if (/walk_dogs|walk_days/i.test(error.message)) {
     throw new Error(
       "The walk plan is not there yet. Run supabase/migrations/004_walk_plan.sql in the SQL editor, then refresh.",
@@ -162,6 +191,32 @@ function mapEntry(row: EntryRow): Entry {
     replies: (row.replies ?? [])
       .map(mapReply)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+  };
+}
+
+function asResult(value: string): FireCheckResult {
+  return isFireCheckResult(value) ? value : "Fail";
+}
+
+function asFollowUp(value: string): FollowUpStatus {
+  return isFollowUpStatus(value) ? value : "None Needed";
+}
+
+function mapFireCheck(row: FireCheckRow): FireCheck {
+  return {
+    id: row.id,
+    checkDate: row.check_date,
+    checkedBy: row.checked_by,
+    kennelsCatteryDetectors: asResult(row.kennels_cattery_detectors),
+    groomingDetectors: asResult(row.grooming_detectors),
+    fireExitsClear: asResult(row.fire_exits_clear),
+    extinguishersOk: asResult(row.extinguishers_ok),
+    heatLampGuardsIntact: asResult(row.heat_lamp_guards_intact),
+    issuesAndActions: row.issues_and_actions ?? "",
+    followUpStatus: asFollowUp(row.follow_up_status),
+    sheetSyncedAt: row.sheet_synced_at,
+    alertSentAt: row.alert_sent_at,
+    createdAt: row.created_at,
   };
 }
 
@@ -733,6 +788,75 @@ export function createSupabaseStore(): Store {
     async deleteShopping(id) {
       const { error } = await db.from("shopping_items").delete().eq("id", id);
       if (error) fail(error);
+    },
+
+    async listFireChecks() {
+      const { data, error } = await db
+        .from("fire_checks")
+        .select("*")
+        .order("check_date", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (error) fail(error);
+      return sortFireChecks(((data ?? []) as FireCheckRow[]).map(mapFireCheck));
+    },
+
+    async createFireCheck(input) {
+      const { data, error } = await db
+        .from("fire_checks")
+        .insert({
+          check_date: input.checkDate,
+          checked_by: input.checkedBy,
+          kennels_cattery_detectors: input.kennelsCatteryDetectors,
+          grooming_detectors: input.groomingDetectors,
+          fire_exits_clear: input.fireExitsClear,
+          extinguishers_ok: input.extinguishersOk,
+          heat_lamp_guards_intact: input.heatLampGuardsIntact,
+          issues_and_actions: input.issuesAndActions,
+          follow_up_status: input.followUpStatus,
+        })
+        .select("*")
+        .single();
+      if (error) fail(error);
+      return mapFireCheck(data as FireCheckRow);
+    },
+
+    async updateFireCheck(id, patch) {
+      const update: { follow_up_status?: FollowUpStatus; issues_and_actions?: string } = {};
+      if (patch.followUpStatus) update.follow_up_status = patch.followUpStatus;
+      if (patch.issuesAndActions !== undefined) update.issues_and_actions = patch.issuesAndActions;
+      const { data, error } = await db.from("fire_checks").update(update).eq("id", id).select("*").maybeSingle();
+      if (error) fail(error);
+      if (!data) throw new Error("missing");
+      return mapFireCheck(data as FireCheckRow);
+    },
+
+    async deleteFireCheck(id) {
+      const { error } = await db.from("fire_checks").delete().eq("id", id);
+      if (error) fail(error);
+    },
+
+    async markFireCheckAlertSent(id) {
+      const { data, error } = await db
+        .from("fire_checks")
+        .update({ alert_sent_at: new Date().toISOString() })
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) fail(error);
+      if (!data) throw new Error("missing");
+      return mapFireCheck(data as FireCheckRow);
+    },
+
+    async markFireCheckSheetSynced(id) {
+      const { data, error } = await db
+        .from("fire_checks")
+        .update({ sheet_synced_at: new Date().toISOString() })
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) fail(error);
+      if (!data) throw new Error("missing");
+      return mapFireCheck(data as FireCheckRow);
     },
 
     async getPhoto(entryId) {
