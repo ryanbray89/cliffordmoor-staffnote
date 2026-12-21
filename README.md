@@ -13,6 +13,7 @@ Open the app, tap a name, and this phone remembers it. Three logs:
 - **Note for Ryan** — an issue, maintenance, a customer comment, or a concern. Can be marked urgent, and can include a photo.
 - **Shopping list** — something the yard needs to buy. Everyone sees the open list, and can mark an item as got.
 - **Fire Check** — the weekly fire safety check for the kennels, cattery, and grooming salon. Pass or Fail on each item, plus any issues and the action taken.
+- **Accident / Near-Miss** — report an accident or near-miss. Staff see a confirmation and the Ref #. Past records stay in the office.
 
 Replies from the office show on that person’s screen the next time they open the app.
 
@@ -27,6 +28,7 @@ Replies from the office show on that person’s screen the next time they open t
 - Reply. The reply shows on the yard screen under that person’s name, as from Ryan.
 - Open **Shopping** to see what still needs buying, mark it bought, or delete it.
 - Open **Fire Check** to read the weekly fire log, update follow-up, delete a mistaken entry, download a CSV, or print the log for an inspection.
+- Open **Accident Book** to read accident and near-miss records, update RIDDOR and status, delete a mistaken entry, download a CSV, or print the log. Staff cannot open this list.
 - Download a CSV of the current view (or everything, from the nav). Dates are UK format, times are Europe/London, and the file opens in Excel.
 - Add, rename, hide, and reorder the team. Hidden names stay on old logs.
 
@@ -64,6 +66,7 @@ npm run lint
 | `TWILIO_AUTH_TOKEN` | Optional | Twilio auth token. Server only. |
 | `TWILIO_FROM_NUMBER` | Optional | Twilio sending number, in E.164 form. |
 | `FIRE_ALERT_TO` | Optional | Comma-separated E.164 numbers that get an SMS when a fire check fails or has notes. |
+| `ACCIDENT_ALERT_TO` | Optional | Comma-separated E.164 numbers that get an SMS when an accident or near-miss is logged. If blank, `FIRE_ALERT_TO` is used. |
 | `FIRE_CHECK_WEBHOOK_URL` | Optional | After a fire check is saved, the row is posted here as JSON so a Google Sheet sync can run. |
 | `FIRE_CHECK_WEBHOOK_SECRET` | Optional | If set, sent as `X-Webhook-Secret` on that webhook. |
 
@@ -79,7 +82,8 @@ In the Supabase SQL editor, run:
 4. `supabase/migrations/004_walk_plan.sql` — the extra walk plan. Safe to run twice. Run it after 003.
 5. `supabase/migrations/005_stock.sql` — the stock list. Safe to run twice. Run it after 004.
 6. `supabase/migrations/006_fire_checks.sql` — the weekly fire check log. Safe to run twice. Run it after 005.
-7. `supabase/seed.sql` — optional. Adds Ryan, Jordanna, and the sample logs. Run it after the migrations. Safe to run twice.
+7. `supabase/migrations/007_accidents.sql` — the accident and near-miss book. Safe to run twice. Run it after 006. The first Staff Note entry is `ACC-018`.
+8. `supabase/seed.sql` — optional. Adds Ryan, Jordanna, and the sample logs. Run it after the migrations. Safe to run twice.
 
 If the bucket insert does not apply, create a **private** bucket called `entry-photos` in Storage yourself.
 
@@ -93,4 +97,4 @@ Times are stored in UTC and shown in **Europe/London**. “Today” on a log fol
 
 ## A note on access
 
-Staff are not asked to sign in, which is the point of the yard screen. Anyone with the link can pick a name and add a log, and a photo can be opened if its address is known. The PIN protects the inbox, replies, status, billing, CSV export, and the team list.
+Staff are not asked to sign in, which is the point of the yard screen. Anyone with the link can pick a name and add a log, and a photo can be opened if its address is known. The PIN protects the inbox, replies, status, billing, CSV export, the team list, and the accident book. Staff can submit an accident or near-miss, but they cannot read past records.

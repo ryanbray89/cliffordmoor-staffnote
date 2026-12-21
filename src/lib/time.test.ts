@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { formatCsvDate, londonHour, londonToday, shiftCivilDate } from "./time";
+import { formatCsvDate, londonHour, londonTime, londonToday, shiftCivilDate } from "./time";
 
 describe("London time", () => {
   it("uses British Summer Time after midnight UTC", () => {
     const instant = new Date("2026-07-15T23:30:00.000Z");
     assert.equal(londonToday(instant), "2026-07-16");
     assert.equal(londonHour(instant), 0);
+    assert.equal(londonTime(instant), "00:30");
   });
 
   it("stays on GMT in November", () => {

@@ -22,6 +22,7 @@ import { validateShopping } from "@/lib/shopping";
 import { isStockStatus, parseStockQuantity, validateKennelsNote, validateStockName } from "@/lib/stock";
 import { clampWalkDay, validateWalkPlan } from "@/lib/walks";
 import { isFollowUpStatus } from "@/lib/fire-check";
+import { isAccidentStatus, isRiddorReportable, normalizeRiddorReportedDate } from "@/lib/accidents";
 import { cleanPersonName, validateEntry, type RawEntry } from "@/lib/validate";
 
 function refresh() {
@@ -42,6 +43,7 @@ function friendlySaveError(error: unknown): string {
     message.includes("walk plan") ||
     message.includes("stock list") ||
     message.includes("fire check") ||
+    message.includes("accident") ||
     message.includes("bucket") ||
     message.includes("damaged") ||
     message.includes("SUPABASE_URL")
@@ -458,5 +460,35 @@ export async function updateFireCheckFollowUp(formData: FormData) {
 export async function deleteFireCheck(formData: FormData) {
   await requireOffice();
   await getStore().deleteFireCheck(String(formData.get("id") ?? ""));
+  refresh();
+}
+
+export async function updateAccidentOffice(formData: FormData) {
+  await requireOffice();
+  const id = String(formData.get("id") ?? "");
+  const riddorReportable = String(formData.get("riddorReportable") ?? "");
+  const riddorReportedDate = normalizeRiddorReportedDate(String(formData.get("riddorReportedDate") ?? ""));
+  const correctiveAction = String(formData.get("correctiveAction") ?? "")
+    .replace(/\r\n/g, "\n")
+    .trim()
+    .slice(0, 2000);
+  const status = String(formData.get("status") ?? "");
+  if (!isRiddorReportable(riddorReportable) || !riddorReportedDate || !isAccidentStatus(status)) return;
+  try {
+    await getStore().updateAccident(id, {
+      riddorReportable,
+      riddorReportedDate,
+      correctiveAction,
+      status,
+    });
+  } catch (error) {
+    if (!(error instanceof Error && error.message === "missing")) throw error;
+  }
+  refresh();
+}
+
+export async function deleteAccident(formData: FormData) {
+  await requireOffice();
+  await getStore().deleteAccident(String(formData.get("id") ?? ""));
   refresh();
 }
