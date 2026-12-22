@@ -6,7 +6,7 @@ There are no staff logins. The office is locked with a PIN.
 
 ## What the yard sees
 
-Open the app, tap a name, and this phone remembers it. Three logs:
+Open the app, tap a name or Other Staff, and this phone remembers it. Three logs:
 
 - **Extra job** — one or more yard jobs from the list (walls, paths, restock, and so on), or one you type yourself. Mark it done, or still to do.
 - **Extra walk** — a 30 minute walk for one dog. Pick the days on a calendar. Optional owner and kennel.
@@ -48,7 +48,7 @@ The app is at [http://127.0.0.1:43123](http://127.0.0.1:43123).
 
 The starter office PIN in `.env.example` is `2468`. Change `ADMIN_PIN` in `.env.local` before anyone else can open the office. Restart the dev server after you change it.
 
-With Supabase left blank, logs and photos are saved in `data/` on this computer (`data/staff-note.json` and `data/photos/`). That folder is not committed. The first run seeds Ryan, Jordanna, and a few sample logs.
+With Supabase left blank, logs and photos are saved in `data/` on this computer (`data/staff-note.json` and `data/photos/`). That folder is not committed. The first run seeds Ryan, Jordanna, Other Staff, and a few sample logs.
 
 ```bash
 npm test
@@ -83,7 +83,8 @@ In the Supabase SQL editor, run:
 5. `supabase/migrations/005_stock.sql` — the stock list. Safe to run twice. Run it after 004.
 6. `supabase/migrations/006_fire_checks.sql` — the weekly fire check log. Safe to run twice. Run it after 005.
 7. `supabase/migrations/007_accidents.sql` — the accident and near-miss book. Safe to run twice. Run it after 006. The first Staff Note entry is `ACC-018`.
-8. `supabase/seed.sql` — optional. Adds Ryan, Jordanna, and the sample logs. Run it after the migrations. Safe to run twice.
+8. `supabase/migrations/008_other_staff.sql` — hides Krystal and Alice from the yard list and adds Other Staff. Safe to run twice. Run it after 007. Old logs stay on the hidden names.
+9. `supabase/seed.sql` — optional. Adds Ryan, Jordanna, Other Staff, and the sample logs. Run it after the migrations. Safe to run twice.
 
 If the bucket insert does not apply, create a **private** bucket called `entry-photos` in Storage yourself.
 

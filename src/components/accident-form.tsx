@@ -17,6 +17,7 @@ import {
   type IncidentType,
   type PersonRole,
 } from "@/lib/accidents";
+import { isOtherStaff } from "@/lib/staff";
 import { formatCsvDate, isIsoDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -52,16 +53,20 @@ export function AccidentForm({
   nowTime,
   minDate,
   staffName,
+  otherStaff = false,
 }: {
   today: string;
   nowTime: string;
   minDate: string;
   staffName: string;
+  otherStaff?: boolean;
 }) {
+  const covering = otherStaff || isOtherStaff(staffName);
+  const defaultInjuredPerson = covering ? "" : staffName;
   const [incidentDate, setIncidentDate] = useState(today);
   const [incidentTime, setIncidentTime] = useState(nowTime);
   const [incidentType, setIncidentType] = useState<IncidentType | "">("");
-  const [injuredPerson, setInjuredPerson] = useState(staffName);
+  const [injuredPerson, setInjuredPerson] = useState(defaultInjuredPerson);
   const [personRole, setPersonRole] = useState<PersonRole>("Staff");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
@@ -100,7 +105,7 @@ export function AccidentForm({
     setIncidentDate(today);
     setIncidentTime(nowTime);
     setIncidentType("");
-    setInjuredPerson(staffName);
+    setInjuredPerson(defaultInjuredPerson);
     setPersonRole("Staff");
     setLocation("");
     setDescription("");
@@ -117,6 +122,10 @@ export function AccidentForm({
     setError(null);
     if (!incidentType) {
       setError("Pick the incident type.");
+      return;
+    }
+    if (!injuredPerson.trim() || (covering && isOtherStaff(injuredPerson))) {
+      setError("Write who was injured or involved.");
       return;
     }
     setPending(true);
@@ -313,9 +322,14 @@ export function AccidentForm({
           value={injuredPerson}
           onChange={(event) => setInjuredPerson(event.target.value)}
           maxLength={80}
+          placeholder={covering ? "Type the person's name" : undefined}
           className={fieldClass}
         />
-        <p className="text-sm text-muted-foreground">Filled with your name. Change it if you are logging for someone else.</p>
+        <p className="text-sm text-muted-foreground">
+          {covering
+            ? "Type the name of the person who was injured or involved."
+            : "Filled with your name. Change it if you are logging for someone else."}
+        </p>
       </div>
 
       <fieldset className="flex flex-col gap-3">

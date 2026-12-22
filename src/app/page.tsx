@@ -7,6 +7,7 @@ import { LOG_PATHS, logLabel } from "@/lib/catalog";
 import { EMPTY_FILTERS, one } from "@/lib/filters";
 import { fireCheckLoggedThisWeek } from "@/lib/fire-check";
 import { getCurrentStaff } from "@/lib/session";
+import { isOtherStaff } from "@/lib/staff";
 import { formatLongDate, greetingForHour, londonHour, londonToday } from "@/lib/time";
 import { walksOn } from "@/lib/walks";
 import type { Entry } from "@/lib/types";
@@ -39,10 +40,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     );
   }
 
-  const [people, current] = await Promise.all([
+  const [listed, current] = await Promise.all([
     book.store.listStaff(),
     getCurrentStaff(),
   ]);
+  const people = [...listed].sort((a, b) => Number(isOtherStaff(a.name)) - Number(isOtherStaff(b.name)));
 
   let mine: Entry[] = [];
   let neededCount = 0;
@@ -91,7 +93,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <div>
             <h1 className="font-heading text-3xl leading-tight tracking-tight">Who&apos;s logging?</h1>
             <p className="mt-2 text-base text-muted-foreground">
-              Tap your name. This phone will remember it.
+              Tap your name, or Other Staff if you are covering. This phone will remember it.
             </p>
           </div>
         )}
@@ -129,7 +131,12 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                     variant="outline"
                     className="h-16 w-full justify-between rounded-2xl bg-card px-5 text-xl font-semibold whitespace-normal"
                   >
-                    {person.name}
+                    <span className="flex flex-col items-start text-left">
+                      <span>{person.name}</span>
+                      {isOtherStaff(person.name) ? (
+                        <span className="text-sm font-medium text-muted-foreground">Covering, or not on the list</span>
+                      ) : null}
+                    </span>
                     <ChevronRight className="size-5 text-muted-foreground" />
                   </Button>
                 </form>

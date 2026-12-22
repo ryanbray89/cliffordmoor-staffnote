@@ -28,6 +28,7 @@ import {
 } from "@/lib/fire-check";
 import type { ShoppingItem } from "@/lib/shopping";
 import { buildSeed, type Database, type StoredEntry } from "@/lib/seed";
+import { isRetiredStaffName, OTHER_STAFF_ID, OTHER_STAFF_NAME, staffNameKey } from "@/lib/staff";
 import type { Entry, Reply, Staff } from "@/lib/types";
 import { readWalkDates } from "@/lib/walk-dates";
 import { seedStockItems, sortStockItems, stepStockQuantity, type StockItem, type StockStatus } from "@/lib/stock";
@@ -236,6 +237,28 @@ function compareStaff(a: Staff, b: Staff): number {
   return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "en-GB");
 }
 
+function syncYardStaff(db: Database): boolean {
+  let changed = false;
+  for (const person of db.staff) {
+    if (isRetiredStaffName(person.name) && person.active) {
+      person.active = false;
+      changed = true;
+    }
+  }
+  const other = db.staff.find((person) => staffNameKey(person.name) === staffNameKey(OTHER_STAFF_NAME));
+  if (!other) {
+    db.staff.push({
+      id: OTHER_STAFF_ID,
+      name: OTHER_STAFF_NAME,
+      active: true,
+      sortOrder: db.staff.reduce((max, item) => Math.max(max, item.sortOrder), -1) + 1,
+      createdAt: new Date().toISOString(),
+    });
+    changed = true;
+  }
+  return changed;
+}
+
 async function writeDb(dir: string, db: Database): Promise<void> {
   await mkdir(dir, { recursive: true });
   const file = bookPath(dir);
@@ -265,6 +288,7 @@ async function readDb(dir: string): Promise<Database> {
       parsed.fireChecks = normalizeFireChecks(parsed.fireChecks);
       parsed.accidents = normalizeAccidents(parsed.accidents);
       parsed.accidentRefSeq = nextAccidentSequence(parsed.accidents, parsed.accidentRefSeq);
+      if (syncYardStaff(parsed)) await writeDb(dir, parsed);
       return parsed;
     } catch {
       throw new Error("The local Staff Note file is damaged. Check data/staff-note.json.");
