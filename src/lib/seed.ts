@@ -3,6 +3,7 @@ import type { FireCheck } from "@/lib/fire-check";
 import type { StockItem } from "@/lib/stock";
 import { seedStockItems } from "@/lib/stock";
 import type { ShoppingItem } from "@/lib/shopping";
+import { OTHER_STAFF_ID, OTHER_STAFF_NAME } from "@/lib/staff";
 import type { WalkDayRecord, WalkDogRecord } from "@/lib/walks";
 import type { Entry, Reply, Staff } from "@/lib/types";
 import { shiftCivilDate, londonToday } from "@/lib/time";
@@ -10,6 +11,7 @@ import { shiftCivilDate, londonToday } from "@/lib/time";
 export const SEED_IDS = {
   ryan: "11111111-1111-4111-8111-111111111111",
   jordanna: "22222222-2222-4222-8222-222222222222",
+  otherStaff: OTHER_STAFF_ID,
   heater: "33333333-3333-4333-8333-333333333301",
   bath: "33333333-3333-4333-8333-333333333302",
   thanks: "33333333-3333-4333-8333-333333333303",
@@ -75,6 +77,13 @@ export function buildSeed(now = new Date()): Database {
       name: "Jordanna",
       active: true,
       sortOrder: 1,
+      createdAt: staffCreated,
+    },
+    {
+      id: SEED_IDS.otherStaff,
+      name: OTHER_STAFF_NAME,
+      active: true,
+      sortOrder: 2,
       createdAt: staffCreated,
     },
   ];

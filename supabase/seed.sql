@@ -5,7 +5,8 @@
 insert into public.staff (id, name, active, sort_order)
 values
   ('11111111-1111-4111-8111-111111111111', 'Ryan', true, 0),
-  ('22222222-2222-4222-8222-222222222222', 'Jordanna', true, 1)
+  ('22222222-2222-4222-8222-222222222222', 'Jordanna', true, 1),
+  ('55555555-5555-4555-8555-555555555555', 'Other Staff', true, 2)
 on conflict (id) do nothing;
 
 insert into public.entries (

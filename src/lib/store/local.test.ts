@@ -25,7 +25,7 @@ describe("local store", () => {
     const staff = await store.listStaff();
     assert.deepEqual(
       staff.map((person) => person.name),
-      ["Ryan", "Jordanna"],
+      ["Ryan", "Jordanna", "Other Staff"],
     );
     const entries = await store.listEntries(EMPTY_FILTERS);
     assert.equal(entries.length, 7);
@@ -84,6 +84,71 @@ describe("local store", () => {
 
     await store.deleteEntry(created.id);
     assert.equal(await store.getPhoto(created.id), null);
+  });
+
+  it("hides Krystal and Alice, keeps their logs, and adds Other Staff", async () => {
+    const store = createLocalStore(dir);
+    const file = path.join(dir, "staff-note.json");
+    const db = JSON.parse(await readFile(file, "utf8")) as {
+      staff: Array<{ id: string; name: string; active: boolean; sortOrder: number; createdAt: string }>;
+      entries: Array<Record<string, unknown>>;
+    };
+    db.staff = db.staff.filter((person) => person.name !== "Other Staff");
+    db.staff.push(
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+        name: "Krystal",
+        active: true,
+        sortOrder: 3,
+        createdAt: "2026-11-04T14:48:52.755Z",
+      },
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+        name: "Alice",
+        active: true,
+        sortOrder: 4,
+        createdAt: "2026-11-04T14:48:38.572Z",
+      },
+    );
+    db.entries.push({
+      id: "33333333-3333-4333-8333-333333333398",
+      type: "note",
+      staffId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+      staffName: "Krystal",
+      title: "Issue",
+      detail: "Kennel 2 latch is stiff.",
+      dogName: null,
+      ownerName: null,
+      kennel: null,
+      area: null,
+      jobState: null,
+      quantity: null,
+      durationMins: null,
+      urgent: false,
+      happenedOn: "2026-11-04",
+      status: "done",
+      charged: null,
+      sample: false,
+      photoPath: null,
+      photoContentType: null,
+      createdAt: "2026-11-04T15:00:00.000Z",
+      updatedAt: "2026-11-04T15:00:00.000Z",
+    });
+    await writeFile(file, JSON.stringify(db));
+
+    const yard = await store.listStaff();
+    assert.deepEqual(
+      yard.map((person) => person.name),
+      ["Ryan", "Jordanna", "Other Staff"],
+    );
+    const all = await store.listStaff({ includeInactive: true });
+    assert.equal(all.some((person) => person.name === "Krystal" && !person.active), true);
+    assert.equal(all.some((person) => person.name === "Alice" && !person.active), true);
+    const kept = (await store.listEntries(EMPTY_FILTERS)).find(
+      (entry) => entry.id === "33333333-3333-4333-8333-333333333398",
+    );
+    assert.equal(kept?.staffName, "Krystal");
+    assert.equal(kept?.staffId, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1");
   });
 
   it("hides a name without losing the log", async () => {

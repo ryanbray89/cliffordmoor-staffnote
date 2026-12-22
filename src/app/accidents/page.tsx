@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { clearStaff } from "@/lib/actions";
 import { openBook } from "@/lib/book";
 import { getCurrentStaff } from "@/lib/session";
+import { isOtherStaff } from "@/lib/staff";
 import { londonTime, londonToday, shiftCivilDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Accident / Near-Miss" };
@@ -53,7 +54,13 @@ export default async function AccidentsPage() {
           {loadError}
         </p>
       ) : (
-        <AccidentForm today={today} nowTime={londonTime()} minDate={shiftCivilDate(today, -31)} staffName={staff.name} />
+        <AccidentForm
+          today={today}
+          nowTime={londonTime()}
+          minDate={shiftCivilDate(today, -31)}
+          staffName={staff.name}
+          otherStaff={isOtherStaff(staff.name)}
+        />
       )}
     </Shell>
   );
